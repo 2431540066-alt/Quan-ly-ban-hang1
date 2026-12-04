@@ -1,5 +1,6 @@
 const refunded = order => order.returnRequest?.refundStatus === 'COMPLETED';
 
+// Tính các chỉ số doanh thu, giá vốn, chi phí và lợi nhuận dùng trong báo cáo.
 function summarizeOrders(orders, expenses = []) {
   let productRevenue = 0, discount = 0, shippingRevenue = 0, cogs = 0, totalCollected = 0, refunds = 0;
   const daily = {};

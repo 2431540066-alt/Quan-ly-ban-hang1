@@ -67,6 +67,7 @@ def health():
 
 @app.post("/forecast")
 def forecast(r: Req):
+    # So sánh Holt-Winters với MA7 bằng MAE; dùng mô hình có sai số thấp hơn để dự báo nhu cầu.
     s, h = r.series, max(1, min(r.days, 30))
     if len(s) < 28:  # dưới 4 tuần: không đủ để học chu kỳ tuần
         return result("moving_average", ma7(s, h), True)

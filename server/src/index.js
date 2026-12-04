@@ -76,6 +76,7 @@ function dateOnly(value, message) {
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) throw new Err(message);
   return date;
 }
+// Ghi lịch sử các thao tác ghi thành công của nhân viên/quản trị; không lưu nội dung request.
 app.use((req, res, next) => {
   const sendJson = res.json.bind(res);
   let auditRecorded = false;
@@ -131,7 +132,7 @@ app.post('/api/register', ah(async (req, res) => {
   res.status(201).json({ token: jwt.sign(user, SECRET, { expiresIn: '12h' }), user });
 }));
 
-// ---- Tài khoản nhân viên
+// ---- API quản trị tài khoản nhân viên bán hàng/kho
 app.get('/api/staff', auth('OWNER'), ah(async (_, res) => {
   res.json(await db.user.findMany({
     where: { role: { in: ['SALES', 'WAREHOUSE'] } },
@@ -945,7 +946,7 @@ app.get('/api/stock', WH, ah(async (req, res) => {
 }));
 app.get('/api/stock/movements', WH, ah(async (_, res) => res.json(await db.stockMovement.findMany({ orderBy: { id: 'desc' }, take: 100, include: { product: true, performedBy: { select: { name: true } } } }))));
 
-// ---- Chi phí vận hành
+// ---- API quản trị chi phí vận hành; dữ liệu này được tính vào báo cáo lợi nhuận
 function expenseData(body) {
   const category = String(body.category || '').trim(), description = String(body.description || '').trim();
   const amount = Number(body.amount), occurredAt = dateOnly(body.occurredAt, 'Ngày chi phí không hợp lệ') || new Date();
@@ -974,7 +975,7 @@ app.delete('/api/expenses/:id', OWN, ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---- Báo cáo (chỉ chủ cửa hàng)
+// ---- API báo cáo (chỉ chủ cửa hàng): tổng hợp doanh thu/lợi nhuận và xuất Excel
 const day = d => new Date(d.getTime() + 7 * 36e5).toISOString().slice(0, 10); // theo giờ Việt Nam
 function range(q) {
   const to = q.to ? new Date(q.to + 'T23:59:59+07:00') : new Date();
@@ -1078,7 +1079,7 @@ app.get('/api/reports/export', OWN, ah(async (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename=bao-cao.xlsx');
   res.send(Buffer.from(await wb.xlsx.writeBuffer()));
 }));
-// Dự báo: gom chuỗi bán theo ngày, gọi dịch vụ FastAPI, so với tồn kho để đề xuất nhập
+// API dự báo: gom lượng bán theo ngày trong 120 ngày, gọi forecast/main.py rồi so tồn để đề xuất nhập
 app.get('/api/forecast', OWN, ah(async (req, res) => {
   const days = [7, 14].includes(+req.query.days) ? +req.query.days : 7;
   const items = await db.orderItem.findMany({ where: { order: { status: 'PAID', createdAt: { gte: new Date(Date.now() - 120 * 864e5) } } }, include: { order: true } });

@@ -333,6 +333,7 @@ function Favorites() {
   </div><Pager data={data} onChange={setPage} /></div>;
 }
 
+// Giao diện quản trị tài khoản nhân viên (bán hàng/kho), dùng API /staff.
 function Staff() {
   const empty = { username: '', name: '', role: 'SALES', password: '' };
   const [form, setForm] = useState(empty), [staff, reload, loadError] = useLoad('/staff'), [err, setErr] = useState(''), [ok, setOk] = useState('');
@@ -746,6 +747,7 @@ function BreakdownTable({ title, headings, rows, values }) {
     {!rows?.length && <p className="text-sm text-stone-500">Chưa có dữ liệu.</p>}
   </section>;
 }
+// Giao diện báo cáo doanh thu/lợi nhuận, xuất Excel, phân tích và dự báo nhập hàng.
 function Reports() {
   const [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 864e5))), [to, setTo] = useState(iso(new Date()));
   const qs = `?from=${from}&to=${to}`;
@@ -814,6 +816,7 @@ function Reports() {
     </div>
   );
 }
+// Giao diện ghi nhận và quản lý chi phí vận hành, dùng API /expenses.
 function Expenses() {
   const today = iso(new Date()), [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 864e5))), [to, setTo] = useState(today);
   const [page, setPage] = useState(1), [form, setForm] = useState({ category: 'Vận chuyển', description: '', amount: '', occurredAt: today });
@@ -852,6 +855,7 @@ function Expenses() {
     </form>
   </div>;
 }
+// Giao diện xem lịch sử thao tác của nhân viên/quản trị, dùng API /audit.
 function AuditHistory() {
   const [page, setPage] = useState(1), [data, , loadError] = useLoad(`/audit?page=${page}&pageSize=50`);
   const label = { OWNER: 'Quản trị', SALES: 'Bán hàng', WAREHOUSE: 'Kho' };
