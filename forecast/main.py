@@ -11,10 +11,12 @@ app = FastAPI()
 
 
 class Req(BaseModel):
+    # Chuỗi số lượng bán mỗi ngày và số ngày cần dự báo.
     series: list[float]  # số lượng bán mỗi ngày
     days: int = 7
 
 
+# Dự báo lần lượt bằng trung bình tối đa 7 ngày gần nhất; mỗi giá trị dự báo được thêm vào lịch sử.
 def ma7(s, h):
     hist, out = list(s), []
     for _ in range(h):
@@ -24,6 +26,7 @@ def ma7(s, h):
     return out
 
 
+# Holt-Winters với xu hướng cộng dần và mùa vụ theo tuần; chặn dự báo âm về 0.
 def holt_winters(s, h):
     holtwinters = import_module("statsmodels.tsa.holtwinters")
     exponential_smoothing = holtwinters.ExponentialSmoothing
@@ -38,10 +41,12 @@ def holt_winters(s, h):
     return [max(0.0, float(x)) for x in m.forecast(h)]
 
 
+# Sai số tuyệt đối trung bình dùng để chọn giữa Holt-Winters và MA7.
 def mae(a, f):
     return float(np.mean(np.abs(np.array(a) - np.array(f))))
 
 
+# Sai số phần trăm tuyệt đối trung bình, chỉ tính các ngày có nhu cầu thực tế > 0.
 def mape(a, f):
     a, f = np.array(a), np.array(f)
     nz = a > 0
@@ -50,6 +55,7 @@ def mape(a, f):
     return 0.0
 
 
+# Chuẩn hóa response: mô hình, dự báo từng ngày, tổng nhu cầu và thông tin sai số nếu có.
 def result(method, daily, low, **extra):
     return {
         "method": method,
@@ -67,7 +73,10 @@ def health():
 
 @app.post("/forecast")
 def forecast(r: Req):
-    # So sánh Holt-Winters với MA7 bằng MAE; dùng mô hình có sai số thấp hơn để dự báo nhu cầu.
+    # Giới hạn horizon 1-30 ngày. Dưới 28 ngày dữ liệu không đủ một chu kỳ tuần,
+    # nên dùng MA7 và báo độ tin cậy thấp. Nếu đủ dữ liệu, giữ 14 ngày cuối để test,
+    # so MAE của MA7 và Holt-Winters trên cùng tập test, rồi chọn mô hình MAE thấp hơn.
+    # Nếu fit Holt-Winters thất bại thì fallback sang MA7 và đánh dấu độ tin cậy thấp.
     s, h = r.series, max(1, min(r.days, 30))
     if len(s) < 28:  # dưới 4 tuần: không đủ để học chu kỳ tuần
         return result("moving_average", ma7(s, h), True)

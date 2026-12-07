@@ -333,7 +333,11 @@ function Favorites() {
   </div><Pager data={data} onChange={setPage} /></div>;
 }
 
-// Giao diện quản trị tài khoản nhân viên (bán hàng/kho), dùng API /staff.
+// QUẢN LÝ TÀI KHOẢN NHÂN VIÊN (OWNER):
+// - Tải /staff, chỉ hiện tài khoản có vai trò SALES hoặc WAREHOUSE.
+// - Thêm mới gửi POST /staff; sửa gửi PUT /staff/:id; xóa cần xác nhận rồi gửi DELETE /staff/:id.
+// - Username chỉ nhập lúc tạo, không sửa khi cập nhật; mật khẩu bỏ trống khi sửa để giữ mật khẩu cũ.
+// - Form chọn tên, vai trò bán hàng/kho và mật khẩu; server vẫn tự kiểm tra dữ liệu và băm mật khẩu.
 function Staff() {
   const empty = { username: '', name: '', role: 'SALES', password: '' };
   const [form, setForm] = useState(empty), [staff, reload, loadError] = useLoad('/staff'), [err, setErr] = useState(''), [ok, setOk] = useState('');
@@ -747,7 +751,13 @@ function BreakdownTable({ title, headings, rows, values }) {
     {!rows?.length && <p className="text-sm text-stone-500">Chưa có dữ liệu.</p>}
   </section>;
 }
-// Giao diện báo cáo doanh thu/lợi nhuận, xuất Excel, phân tích và dự báo nhập hàng.
+// BÁO CÁO, PHÂN TÍCH VÀ DỰ BÁO (OWNER):
+// - Mặc định hiện 30 ngày gần nhất; chọn nhanh hôm nay/7/30 ngày hoặc tự chọn từ ngày đến ngày.
+// - Lấy tổng quan, top sản phẩm, và các bảng theo nhân viên/danh mục/thanh toán từ các API reports.
+// - Hiện doanh thu, giảm giá, phí ship, hoàn tiền, doanh thu thuần, giá vốn, chi phí, lợi nhuận tạm tính,
+//   tổng thu, số đơn và giá trị đơn trung bình; cách tính nằm trong server/src/reports.js.
+// - Nút Xuất Excel tải file theo đúng khoảng ngày; phân tích nội bộ đọc 30 ngày gần nhất.
+// - Dự báo cho 7/14 ngày; kết quả cho biết tồn, nhu cầu, số lượng nên nhập, mô hình và sai số MAE.
 function Reports() {
   const [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 864e5))), [to, setTo] = useState(iso(new Date()));
   const qs = `?from=${from}&to=${to}`;
@@ -816,7 +826,11 @@ function Reports() {
     </div>
   );
 }
-// Giao diện ghi nhận và quản lý chi phí vận hành, dùng API /expenses.
+// QUẢN LÝ CHI PHÍ VẬN HÀNH (OWNER):
+// - Lọc danh sách theo ngày, phân trang; mỗi dòng có ngày, loại, mô tả, tiền và người ghi.
+// - Tạo/sửa dùng POST /expenses và PUT /expenses/:id; xóa dùng DELETE /expenses/:id sau xác nhận.
+// - Loại chi phí trên giao diện gồm vận chuyển, mặt bằng, nhân sự, điện nước, thuế và khác.
+// - Khoản chi theo ngày phát sinh được tính vào chi phí và lợi nhuận của báo cáo cùng kỳ.
 function Expenses() {
   const today = iso(new Date()), [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 864e5))), [to, setTo] = useState(today);
   const [page, setPage] = useState(1), [form, setForm] = useState({ category: 'Vận chuyển', description: '', amount: '', occurredAt: today });
@@ -855,7 +869,11 @@ function Expenses() {
     </form>
   </div>;
 }
-// Giao diện xem lịch sử thao tác của nhân viên/quản trị, dùng API /audit.
+// LỊCH SỬ THAO TÁC (OWNER):
+// - Đọc /audit theo trang, tối đa 50 dòng mỗi trang.
+// - Hiện thời điểm, tên/vai trò người làm, HTTP method, route và mã kết quả.
+// - Log được tạo ở middleware server cho thao tác ghi thành công của nhân viên/quản trị;
+//   không ghi nội dung form/request hay mật khẩu.
 function AuditHistory() {
   const [page, setPage] = useState(1), [data, , loadError] = useLoad(`/audit?page=${page}&pageSize=50`);
   const label = { OWNER: 'Quản trị', SALES: 'Bán hàng', WAREHOUSE: 'Kho' };

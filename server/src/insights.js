@@ -1,3 +1,6 @@
+// Phân tích quy tắc nội bộ cho giao diện quản trị: đơn đã hoàn tiền bị loại khỏi doanh thu/top seller;
+// thống kê 5 sản phẩm bán nhiều nhất và tối đa 10 sản phẩm chạm/dưới ngưỡng tồn tối thiểu.
+// Không dùng mô hình ngôn ngữ hay gửi dữ liệu ra ngoài; đầu vào do API giới hạn trong 30 ngày.
 function buildInsights(orders, products) {
   const activeOrders = orders.filter(order => order.returnRequest?.refundStatus !== 'COMPLETED');
   const revenue = activeOrders.reduce((sum, order) =>

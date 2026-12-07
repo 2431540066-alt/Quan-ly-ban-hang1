@@ -237,7 +237,8 @@ model StockMovement {
   performedBy   User?    @relation("StockMovementPerformer", fields: [performedById], references: [id])
 }
 
-// Lưu lịch sử thao tác ghi thành công của nhân viên/quản trị.
+// Lưu lịch sử thao tác ghi thành công của nhân viên/quản trị; giữ actorName/actorRole làm ảnh chụp
+// thông tin lúc thao tác và cho phép actorId thành null nếu tài khoản bị xóa.
 model AuditLog {
   id         Int      @id @default(autoincrement())
   actorId    Int?
@@ -253,7 +254,8 @@ model AuditLog {
   @@index([actorId, createdAt])
 }
 
-// Khoản chi vận hành được dùng khi tính lợi nhuận báo cáo.
+// Khoản chi vận hành được dùng khi tính lợi nhuận báo cáo; occurredAt là ngày phát sinh,
+// createdById liên kết người ghi (có thể null nếu tài khoản bị xóa).
 model Expense {
   id          Int      @id @default(autoincrement())
   category    String

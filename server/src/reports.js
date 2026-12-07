@@ -1,6 +1,13 @@
 const refunded = order => order.returnRequest?.refundStatus === 'COMPLETED';
 
-// Tính các chỉ số doanh thu, giá vốn, chi phí và lợi nhuận dùng trong báo cáo.
+// TỔNG HỢP SỐ LIỆU BÁO CÁO:
+// - Chỉ nhận orders (server lọc status PAID và khoảng ngày) cùng expenses phát sinh trong kỳ.
+// - Doanh thu sản phẩm trước giảm = tổng giá bán * số lượng; doanh thu thuần = trừ giảm giá và
+//   doanh thu sản phẩm của đơn đã hoàn tiền. Đơn hoàn tiền không tính vào phí ship, giá vốn,
+//   tổng thu hay doanh thu theo ngày; số tiền hoàn được thống kê riêng.
+// - Lợi nhuận tạm tính = doanh thu thuần + phí ship thu - giá vốn - chi phí đã ghi nhận.
+//   Không bao gồm thuế/khoản chi chưa nhập; giá vốn lấy từ cost đã lưu trên từng OrderItem.
+// - Số đơn và giá trị trung bình loại đơn đã hoàn tiền; doanh thu theo ngày là doanh thu sản phẩm thuần.
 function summarizeOrders(orders, expenses = []) {
   let productRevenue = 0, discount = 0, shippingRevenue = 0, cogs = 0, totalCollected = 0, refunds = 0;
   const daily = {};
@@ -44,6 +51,8 @@ function summarizeOrders(orders, expenses = []) {
   };
 }
 
+// Nhóm cùng tập đơn theo nhân viên/kênh, danh mục và phương thức thanh toán.
+// Đơn hoàn tiền vẫn đếm riêng trong returnedOrders nhưng không cộng doanh thu/số lượng danh mục.
 function summarizeBreakdowns(orders) {
   const employees = new Map(), categories = new Map(), payments = new Map();
   for (const order of orders) {

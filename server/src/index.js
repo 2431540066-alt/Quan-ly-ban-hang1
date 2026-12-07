@@ -76,7 +76,11 @@ function dateOnly(value, message) {
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) throw new Err(message);
   return date;
 }
-// Ghi lịch sử các thao tác ghi thành công của nhân viên/quản trị; không lưu nội dung request.
+// LỊCH SỬ THAO TÁC:
+// Middleware bọc res.json để ghi một AuditLog trước khi trả response thành công.
+// Chỉ ghi POST/PUT/PATCH/DELETE của tài khoản đã đăng nhập không phải CUSTOMER và status < 400.
+// Lưu actor id/tên/vai trò, method, route (hoặc path), status code và thời điểm mặc định;
+// không lưu body, dữ liệu form hay mật khẩu. Nếu ghi log lỗi thì chuyển lỗi vào error handler.
 app.use((req, res, next) => {
   const sendJson = res.json.bind(res);
   let auditRecorded = false;
@@ -132,7 +136,11 @@ app.post('/api/register', ah(async (req, res) => {
   res.status(201).json({ token: jwt.sign(user, SECRET, { expiresIn: '12h' }), user });
 }));
 
-// ---- API quản trị tài khoản nhân viên bán hàng/kho
+// ---- QUẢN LÝ TÀI KHOẢN NHÂN VIÊN (OWNER)
+// GET liệt kê SALES/WAREHOUSE, không trả hash mật khẩu; POST tạo mới; PUT cập nhật; DELETE xóa.
+// staffData kiểm tra username mới (3-32 ký tự chữ thường/số/_/-), tên (tối đa 120 ký tự),
+// role SALES/WAREHOUSE và mật khẩu (8-72 ký tự); mật khẩu được bcrypt hash.
+// Khi cập nhật, username không đổi; mật khẩu rỗng nghĩa là giữ mật khẩu hiện tại.
 app.get('/api/staff', auth('OWNER'), ah(async (_, res) => {
   res.json(await db.user.findMany({
     where: { role: { in: ['SALES', 'WAREHOUSE'] } },
@@ -173,6 +181,7 @@ app.delete('/api/staff/:id', auth('OWNER'), ah(async (req, res) => {
   await db.user.delete({ where: { id } });
   res.json({ ok: true });
 }));
+// Đọc log mới nhất trước, phân trang; có thể lọc theo actorId và role.
 app.get('/api/audit', auth('OWNER'), ah(async (req, res) => {
   const pg = pageArgs(req.query, 50);
   const where = {
@@ -946,7 +955,11 @@ app.get('/api/stock', WH, ah(async (req, res) => {
 }));
 app.get('/api/stock/movements', WH, ah(async (_, res) => res.json(await db.stockMovement.findMany({ orderBy: { id: 'desc' }, take: 100, include: { product: true, performedBy: { select: { name: true } } } }))));
 
-// ---- API quản trị chi phí vận hành; dữ liệu này được tính vào báo cáo lợi nhuận
+// ---- CHI PHÍ VẬN HÀNH (OWNER)
+// expenseData chuẩn hóa và kiểm tra loại (tối đa 80 ký tự), mô tả (1-300 ký tự),
+// số tiền nguyên dương và ngày phát sinh. Nếu không gửi ngày thì mặc định là hiện tại.
+// GET lọc theo khoảng ngày và phân trang; POST gán createdById tài khoản hiện tại;
+// PUT sửa thông tin; DELETE xóa khoản chi. Chi phí được tổng hợp vào báo cáo lợi nhuận.
 function expenseData(body) {
   const category = String(body.category || '').trim(), description = String(body.description || '').trim();
   const amount = Number(body.amount), occurredAt = dateOnly(body.occurredAt, 'Ngày chi phí không hợp lệ') || new Date();
@@ -975,7 +988,11 @@ app.delete('/api/expenses/:id', OWN, ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---- API báo cáo (chỉ chủ cửa hàng): tổng hợp doanh thu/lợi nhuận và xuất Excel
+// ---- BÁO CÁO DOANH THU/LỢI NHUẬN VÀ EXCEL (OWNER)
+// range tạo khoảng thời gian theo giờ Việt Nam, mặc định 30 ngày gần nhất; ngày sai hoặc từ ngày > đến ngày là lỗi.
+// paid chỉ lấy đơn status PAID trong kỳ, kèm người bán, khách, yêu cầu hoàn và chi tiết mặt hàng.
+// summary ghép đơn đã thanh toán và chi phí phát sinh trong cùng kỳ rồi tính tại reports.js.
+// Các endpoint summary/breakdown/top-products phục vụ thẻ số, biểu đồ và bảng chi tiết trên giao diện.
 const day = d => new Date(d.getTime() + 7 * 36e5).toISOString().slice(0, 10); // theo giờ Việt Nam
 function range(q) {
   const to = q.to ? new Date(q.to + 'T23:59:59+07:00') : new Date();
@@ -1023,6 +1040,11 @@ app.get('/api/assistant/insights', OWN, ah(async (_, res) => {
   ]);
   res.json(buildInsights(orders, products));
 }));
+// Tạo workbook XLSX theo cùng khoảng ngày. Các sheet lần lượt chứa:
+// Tổng quan (các chỉ số), Doanh thu theo ngày, Chi tiết đơn hàng, Chi tiết sản phẩm,
+// Theo nhân viên, Theo danh mục, Theo thanh toán và Chi phí (kèm người ghi).
+// Báo cáo dùng lại cùng công thức summarizeOrders/summarizeBreakdowns với API JSON;
+// đơn hoàn tiền vẫn có trong sheet chi tiết đơn nhưng được đánh dấu số tiền hoàn.
 app.get('/api/reports/export', OWN, ah(async (req, res) => {
   if ((req.query.format || 'xlsx') !== 'xlsx') throw new Err('Hiện chỉ hỗ trợ xuất Excel (xlsx)');
   const [orders, expenses] = await Promise.all([
@@ -1079,7 +1101,12 @@ app.get('/api/reports/export', OWN, ah(async (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename=bao-cao.xlsx');
   res.send(Buffer.from(await wb.xlsx.writeBuffer()));
 }));
-// API dự báo: gom lượng bán theo ngày trong 120 ngày, gọi forecast/main.py rồi so tồn để đề xuất nhập
+// ---- DỰ BÁO NHẬP HÀNG (OWNER)
+// Lấy mặt hàng trong đơn PAID của 120 ngày gần nhất, gom số lượng bán thành chuỗi mỗi ngày
+// cho từng sản phẩm (ngày không bán có giá trị 0), rồi gửi chuỗi đến FastAPI forecast/main.py.
+// FastAPI dự báo nhu cầu 7/14 ngày; có thể lọc theo productId. API ghép kết quả với tồn và minStock:
+// đề xuất = max(0, ceil(nhu cầu dự báo + tồn tối thiểu - tồn hiện tại)).
+// Không có mặt hàng đã bán thì trả danh sách rỗng; lỗi dịch vụ được log và đánh dấu unavailable.
 app.get('/api/forecast', OWN, ah(async (req, res) => {
   const days = [7, 14].includes(+req.query.days) ? +req.query.days : 7;
   const items = await db.orderItem.findMany({ where: { order: { status: 'PAID', createdAt: { gte: new Date(Date.now() - 120 * 864e5) } } }, include: { order: true } });
