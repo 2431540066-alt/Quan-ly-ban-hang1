@@ -340,7 +340,7 @@ app.post('/api/store/chat', ah(async (req, res) => {
     ],
   });
   res.json(result);
-})));
+}));
 app.get('/api/store/products', ah(async (req, res) => {
   const q = String(req.query.q || '').trim();
   const categoryId = req.query.categoryId ? posInt(req.query.categoryId, 'Danh mục không hợp lệ') : undefined;
