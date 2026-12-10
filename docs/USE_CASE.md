@@ -4,11 +4,11 @@
 
 | Tác nhân | Quyền chính |
 |---|---|
-| Khách vãng lai | Xem danh mục, tìm kiếm, lọc, xem chi tiết và đánh giá công khai |
-| Khách hàng | Đăng ký, đăng nhập, hồ sơ, địa chỉ, yêu thích, đánh giá và đặt hàng |
+| Khách vãng lai | Xem danh mục, tìm kiếm, lọc, xem chi tiết, hỏi chatbot và đánh giá công khai |
+| Khách hàng | Đăng ký, đăng nhập, hồ sơ, địa chỉ, yêu thích, đánh giá, hỏi chatbot và đặt hàng |
 | Nhân viên bán hàng | POS, khách hàng, khuyến mãi, đơn hàng, trạng thái giao hàng và báo cáo bán hàng |
 | Nhân viên kho | Sản phẩm, danh mục, nhà cung cấp, nhập/xuất/kiểm kê, tồn kho và trả hàng |
-| Chủ cửa hàng | Nhân viên, chi phí, lịch sử thao tác, báo cáo, xuất Excel và dự báo |
+| Chủ cửa hàng | Nhân viên, chi phí, lịch sử thao tác, báo cáo và xuất Excel |
 
 ## Use Case tổng quát
 
@@ -16,6 +16,7 @@
 flowchart LR
     Guest["Khách vãng lai"] --> UC1["Xem danh mục"]
     Guest --> UC2["Tìm kiếm sản phẩm"]
+    Guest --> UC14["Hỏi chatbot cửa hàng"]
     Customer["Khách hàng"] --> UC3["Quản lý tài khoản"]
     Customer --> UC4["Đặt hàng online"]
     Customer --> UC5["Đánh giá sản phẩm"]
@@ -27,7 +28,6 @@ flowchart LR
     Warehouse --> UC11["Kiểm kê"]
     Owner["Chủ cửa hàng"] --> UC12["Quản lý nhân viên"]
     Owner --> UC13["Xem báo cáo"]
-    Owner --> UC14["Xem dự báo"]
 ```
 
 ## Use Case chi tiết
@@ -77,8 +77,14 @@ flowchart LR
 - Luồng chính: khách yêu cầu trong thời hạn -> nhân viên duyệt -> nhân viên xác nhận nhận hàng -> nhập lại kho -> xác nhận hoàn tiền thủ công
 - Luồng thay thế: nhân viên từ chối hoặc chưa đủ điều kiện -> giữ nguyên trạng thái phù hợp
 
-### UC-08: Báo cáo và dự báo
+### UC-08: Báo cáo
 
 - Tác nhân: chủ cửa hàng
-- Luồng chính: chọn khoảng thời gian -> tổng hợp doanh thu, chi phí, mặt hàng và nhân viên -> xuất Excel hoặc xem dự báo
+- Luồng chính: chọn khoảng thời gian -> tổng hợp doanh thu, chi phí, mặt hàng và nhân viên -> xuất Excel
 - Quy tắc: doanh thu sản phẩm tính theo đơn hàng đã thanh toán và sau giảm giá; đơn hoàn tiền không tính doanh thu/giá vốn
+
+### UC-09: Chatbot cửa hàng
+
+- Tác nhân: khách vãng lai hoặc khách hàng
+- Luồng chính: hỏi về sản phẩm, phí giao hàng, thanh toán, khuyến mãi hoặc đơn hàng -> chatbot trả lời theo dữ liệu cửa hàng và hướng dẫn mua hàng
+- Quy tắc: chatbot tra cứu sản phẩm theo tên/mô tả; khách có thể thêm sản phẩm còn hàng vào giỏ trực tiếp từ câu trả lời

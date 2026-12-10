@@ -188,8 +188,57 @@ function Storefront({ user, paymentNotice = '' }) {
           <div className="flex gap-2"><button className={C.btn} disabled={!selected.inStock} onClick={() => add(selected)}>Thêm vào giỏ</button><button className={C.btn2} onClick={() => setSelected(null)}>Đóng</button></div>
         </div>
       </div>}
+      <StoreChat onAdd={product => add(product)} />
     </div>
   );
+}
+function StoreChat({ onAdd }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [messages, setMessages] = useState([
+    { role: 'assistant', text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.' },
+  ]);
+  const send = async (value = draft) => {
+    const message = value.trim();
+    if (!message || busy) return;
+    setDraft('');
+    setMessages(current => [...current, { role: 'user', text: message }]);
+    setBusy(true);
+    try {
+      const reply = await api('/store/chat', { method: 'POST', body: { message } });
+      setMessages(current => [...current, { role: 'assistant', ...reply }]);
+    } catch (error) {
+      setMessages(current => [...current, { role: 'assistant', text: error.message }]);
+    } finally { setBusy(false); }
+  };
+  return <>
+    {open && <section className="fixed bottom-20 right-4 z-30 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl" aria-label="Chatbot cửa hàng">
+      <header className="flex items-center justify-between bg-[#11263a] px-4 py-3 text-white">
+        <div><h2 className="font-semibold">Trợ lý cửa hàng</h2><p className="text-xs text-stone-300">Tư vấn sản phẩm và đặt hàng</p></div>
+        <button className="rounded px-2 py-1 text-xl hover:bg-white/10" aria-label="Đóng chatbot" onClick={() => setOpen(false)}>×</button>
+      </header>
+      <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50 p-3" aria-live="polite">
+        {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8' : 'mr-5'}>
+          <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${message.role === 'user' ? 'bg-teal-700 text-white' : 'border border-stone-200 bg-white text-stone-800'}`}>{message.text}</p>
+          {message.products?.map(product => <article key={product.id} className="mt-2 flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2">
+            {product.imageUrl && <img src={product.imageUrl} alt="" className="h-12 w-12 rounded object-cover" />}
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-sm text-teal-800">{money(product.price)} · {product.inStock ? 'Còn hàng' : 'Tạm hết hàng'}</p></div>
+            <button className="rounded-lg bg-teal-700 px-2 py-1 text-xs text-white disabled:opacity-50" disabled={!product.inStock} onClick={() => onAdd(product)}>Thêm</button>
+          </article>)}
+        </div>)}
+        {busy && <p className="text-sm text-stone-500">Đang trả lời...</p>}
+        {messages.length === 1 && <div className="flex flex-wrap gap-2">{['Tìm sữa', 'Phí giao hàng', 'Cách đặt hàng'].map(prompt => <button key={prompt} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs hover:bg-stone-100" onClick={() => send(prompt)}>{prompt}</button>)}</div>}
+      </div>
+      <form className="flex gap-2 border-t border-stone-200 p-3" onSubmit={event => { event.preventDefault(); send(); }}>
+        <input className={C.inp} maxLength="500" aria-label="Tin nhắn cho trợ lý cửa hàng" placeholder="Nhập câu hỏi..." value={draft} onChange={event => setDraft(event.target.value)} />
+        <button className={C.btn} disabled={busy || !draft.trim()}>Gửi</button>
+      </form>
+    </section>}
+    <button className="fixed bottom-4 right-4 z-30 rounded-full bg-teal-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-teal-800" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      {open ? 'Đóng chat' : 'Chat với cửa hàng'}
+    </button>
+  </>;
 }
 function CheckoutAddresses({ onChoose }) {
   const [profile] = useLoad('/customer/profile');
@@ -741,7 +790,7 @@ function Movements() {
   );
 }
 
-// ---------- báo cáo & dự báo ----------
+// ---------- báo cáo ----------
 const iso = d => new Date(d.getTime() + 7 * 36e5).toISOString().slice(0, 10);
 function BreakdownTable({ title, headings, rows, values }) {
   return <section className={C.card + ' overflow-x-auto'}><h2 className="font-semibold mb-2">{title}</h2>
@@ -751,21 +800,19 @@ function BreakdownTable({ title, headings, rows, values }) {
     {!rows?.length && <p className="text-sm text-stone-500">Chưa có dữ liệu.</p>}
   </section>;
 }
-// BÁO CÁO, PHÂN TÍCH VÀ DỰ BÁO (OWNER):
+// BÁO CÁO VÀ PHÂN TÍCH (OWNER):
 // - Mặc định hiện 30 ngày gần nhất; chọn nhanh hôm nay/7/30 ngày hoặc tự chọn từ ngày đến ngày.
 // - Lấy tổng quan, top sản phẩm, và các bảng theo nhân viên/danh mục/thanh toán từ các API reports.
 // - Hiện doanh thu, giảm giá, phí ship, hoàn tiền, doanh thu thuần, giá vốn, chi phí, lợi nhuận tạm tính,
 //   tổng thu, số đơn và giá trị đơn trung bình; cách tính nằm trong server/src/reports.js.
 // - Nút Xuất Excel tải file theo đúng khoảng ngày; phân tích nội bộ đọc 30 ngày gần nhất.
-// - Dự báo cho 7/14 ngày; kết quả cho biết tồn, nhu cầu, số lượng nên nhập, mô hình và sai số MAE.
 function Reports() {
   const [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 864e5))), [to, setTo] = useState(iso(new Date()));
   const qs = `?from=${from}&to=${to}`;
   const [s, , e1] = useLoad('/reports/summary' + qs), [top, , e2] = useLoad('/reports/top-products' + qs);
   const [breakdown, , e3] = useLoad('/reports/breakdown' + qs);
   const [insights, reloadInsights, insightError] = useLoad('/assistant/insights');
-  const [days, setDays] = useState(7), [fc, setFc] = useState(null), [loading, setLoading] = useState(false), [err, setErr] = useState('');
-  const runForecast = async () => { setLoading(true); setErr(''); try { setFc(await api('/forecast?days=' + days)); } catch (x) { setErr(x.message); } finally { setLoading(false); } };
+  const [err, setErr] = useState('');
   const exportXlsx = async () => {
     const r = await fetch('/api/reports/export' + qs + '&format=xlsx', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
     if (!r.ok) return setErr('Không xuất được file');
@@ -797,8 +844,8 @@ function Reports() {
       </div>}
       {s && <p className="text-xs text-stone-500">Lợi nhuận tạm tính = doanh thu sản phẩm sau giảm giá + phí vận chuyển thu − giá vốn − chi phí đã ghi nhận. Thuế và các khoản chưa ghi nhận không được tính.</p>}
       <section className={C.card + ' space-y-2'}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Trợ lý phân tích và dự báo bán hàng</h2><button className={C.btn2} onClick={reloadInsights}>Cập nhật phân tích</button></div>
-        <p className="text-xs text-stone-500">Phân tích tổng hợp theo quy tắc và dự báo chuỗi thời gian Holt-Winters/MA7; không phải chatbot AI hay mô hình ngôn ngữ lớn và không gửi dữ liệu ra dịch vụ bên ngoài.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Phân tích bán hàng và tồn kho</h2><button className={C.btn2} onClick={reloadInsights}>Cập nhật phân tích</button></div>
+        <p className="text-xs text-stone-500">Thống kê theo quy tắc từ đơn hàng và tồn kho trong 30 ngày gần đây.</p>
         <Msg m={insightError} />
         {insights?.messages.map((message, index) => <p key={index} className="text-sm">• {message}</p>)}
         {insights && <p className="text-xs text-stone-500">Cơ sở: {insights.basis}</p>}
@@ -812,16 +859,6 @@ function Reports() {
         <BreakdownTable title="Doanh thu theo nhân viên" headings={['Nhân viên / kênh', 'Số đơn', 'Đơn hoàn', 'Tổng thu']} rows={breakdown?.employees} values={row => [row.name, row.orders, row.returnedOrders, money(row.revenue)]} />
         <BreakdownTable title="Doanh thu theo danh mục" headings={['Danh mục', 'Số lượng', 'Doanh thu sản phẩm']} rows={breakdown?.categories} values={row => [row.name, row.quantity, money(row.revenue)]} />
         <BreakdownTable title="Doanh thu theo thanh toán" headings={['Phương thức', 'Số đơn', 'Đơn hoàn', 'Tổng thu']} rows={breakdown?.payments} values={row => [{ CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', COD: 'COD', VNPAY: 'VNPay', MOMO: 'MoMo' }[row.method] || row.method, row.orders, row.returnedOrders, money(row.revenue)]} />
-      </div>
-      <div className={C.card + ' overflow-x-auto'}>
-        <div className="flex items-center gap-3 mb-3"><h2 className="font-semibold">Dự báo nhập hàng</h2>
-          <select className={C.inp + ' !w-auto'} value={days} onChange={e => setDays(+e.target.value)}><option value="7">7 ngày tới</option><option value="14">14 ngày tới</option></select>
-          <button className={C.btn} onClick={runForecast} disabled={loading}>{loading ? 'Đang tính...' : 'Dự báo'}</button></div>
-        {fc && !fc.available && <Msg m="Chưa có dự báo: dịch vụ dự báo đang không phản hồi. Báo cáo ở trên vẫn dùng bình thường." />}
-        {fc?.available && <table className="w-full text-sm"><thead><tr>{['Sản phẩm', 'Tồn hiện tại', `Nhu cầu ${fc.days} ngày`, 'Nên nhập', 'Mô hình', 'Sai số MAE'].map(h => <th key={h} className={C.th}>{h}</th>)}</tr></thead>
-          <tbody>{fc.items.map(i => <tr key={i.productId}><td className={C.td}>{i.name}</td><td className={C.td}>{i.stock}</td><td className={C.td}>{i.demand}</td><td className={C.td + (i.suggest ? ' font-semibold text-teal-800' : '')}>{i.suggest}</td>
-            <td className={C.td}>{i.method === 'holt_winters' ? 'Holt-Winters' : 'Trung bình động 7 ngày'}{i.lowConfidence && <span className="ml-2 text-xs text-amber-700 border border-amber-400 rounded px-1">Độ tin cậy thấp</span>}</td><td className={C.td}>{i.mae ?? '–'}</td></tr>)}</tbody></table>}
-        <p className="text-xs text-stone-500 mt-2">Đề xuất nhập = nhu cầu dự báo + tồn tối thiểu − tồn hiện tại (không âm). Dữ liệu bán hàng mẫu do hệ thống tự sinh.</p>
       </div>
     </div>
   );
@@ -899,7 +936,7 @@ const NAV = [
   ['audit', 'Lịch sử thao tác', ['OWNER'], AuditHistory],
   ['staff', 'Tài khoản nhân viên', ['OWNER'], Staff],
   ['promotions', 'Khuyến mãi', ['OWNER'], Promotions],
-  ['reports', 'Báo cáo, phân tích & dự báo', ['OWNER'], Reports],
+  ['reports', 'Báo cáo & phân tích', ['OWNER'], Reports],
   ['my-orders', 'Đơn hàng của tôi', ['CUSTOMER'], CustomerOrders],
   ['favorites', 'Yêu thích', ['CUSTOMER'], Favorites],
   ['account', 'Tài khoản cá nhân', ['CUSTOMER'], CustomerAccount],

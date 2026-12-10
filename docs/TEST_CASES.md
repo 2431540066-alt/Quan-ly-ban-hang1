@@ -67,7 +67,13 @@ Test case dưới đây phản ánh các quy tắc đang triển khai trong serv
 | REPORT-01 | Xem tổng quan | khoảng thời gian hợp lệ | Doanh thu, giá vốn, chi phí và lợi nhuận tạm tính khớp |
 | REPORT-02 | Lọc theo nhân viên | chọn tài khoản sales | Chỉ dữ liệu thuộc nhân viên được chọn |
 | REPORT-03 | Xuất Excel | có dữ liệu | Tải file, có sheet đơn hàng/mặt hàng/khoản chi phù hợp |
-| REPORT-04 | Xem dự báo | ít nhất dữ liệu lịch sử được seed | Trả kết quả và MAE theo phương pháp |
+
+## Chatbot cửa hàng
+
+| ID | Điều kiện/Tác vụ | Dữ liệu | Kết quả mong đợi |
+|---|---|---|---|
+| CHAT-01 | Hỏi chatbot về sản phẩm | sản phẩm có trong danh mục | Trả sản phẩm phù hợp và cho phép thêm vào giỏ |
+| CHAT-02 | Hỏi chatbot về phí giao hàng | cấu hình phí giao hàng | Trả đúng phí giao hàng hiện tại |
 
 ## Kiểm thử tự động hiện có
 
@@ -85,6 +91,7 @@ Các file kiểm thử hiện có:
 - `src/payment.test.js`
 - `src/product-expiry.test.js`
 - `src/reports.test.js`
+- `src/store-chat.test.js`
 
 ## Kết quả kiểm thử thủ công phân hệ kho
 

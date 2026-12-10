@@ -30,7 +30,7 @@ function buildInsights(orders, products) {
 
   return {
     generatedAt: new Date().toISOString(),
-    basis: 'Phân tích quy tắc nội bộ từ đơn đã thanh toán và tồn kho; dự báo chuỗi thời gian dùng Holt-Winters/MA7 và so sánh MAE. Không phải chatbot AI hay mô hình ngôn ngữ lớn.',
+    basis: 'Phân tích quy tắc nội bộ từ đơn đã thanh toán và tồn kho; không gửi dữ liệu ra dịch vụ bên ngoài.',
     revenue,
     orderCount: activeOrders.length,
     topProducts,

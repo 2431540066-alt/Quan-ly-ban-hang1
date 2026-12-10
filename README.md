@@ -1,8 +1,8 @@
 # Hệ thống quản lý bán hàng
 
-Cửa hàng trực tuyến cho khách vãng lai và khách có tài khoản; bán hàng tại quầy; quản lý đơn hàng, khách hàng, sản phẩm, kho, nhà cung cấp, khuyến mãi; báo cáo, dự báo nhập và trợ lý phân tích nội bộ.
+Cửa hàng trực tuyến cho khách vãng lai và khách có tài khoản, tích hợp chatbot tư vấn sản phẩm; bán hàng tại quầy; quản lý đơn hàng, khách hàng, sản phẩm, kho, nhà cung cấp, khuyến mãi; báo cáo và phân tích nội bộ.
 
-**Stack:** React + Vite + Tailwind · Node/Express + JWT · PostgreSQL + Prisma · FastAPI + statsmodels · Nodemailer.
+**Stack:** React + Vite + Tailwind · Node/Express + JWT · PostgreSQL + Prisma · Nodemailer.
 
 ## Chạy bằng Docker
 
@@ -10,7 +10,7 @@ Cửa hàng trực tuyến cho khách vãng lai và khách có tài khoản; bá
 docker compose up --build
 ```
 
-Mở http://localhost:5173. Docker Compose khởi chạy PostgreSQL, API, giao diện và dịch vụ dự báo. API tự cập nhật schema và tạo dữ liệu mẫu khi khởi động lần đầu.
+Mở http://localhost:5173. Docker Compose khởi chạy PostgreSQL, API và giao diện. API tự cập nhật schema và tạo dữ liệu mẫu khi khởi động lần đầu.
 
 | Vai trò | Tài khoản mẫu | Mật khẩu mẫu |
 |---|---|---|
@@ -25,11 +25,12 @@ Mã khuyến mãi mẫu: `GIAM10` (10%), `GIAM20K` (20.000 ₫), `HETHAN` (đã 
 
 ## Chức năng chính
 
-- **Cửa hàng:** tìm kiếm/lọc và phân trang sản phẩm, xem ảnh/mô tả/đánh giá, lưu yêu thích, quản lý hồ sơ/địa chỉ/mật khẩu, đặt COD hoặc thanh toán VNPay/MoMo khi đã cấu hình.
+- **Cửa hàng:** tìm kiếm/lọc và phân trang sản phẩm, chatbot tư vấn sản phẩm/phí giao hàng/thanh toán/đặt hàng, xem ảnh/mô tả/đánh giá, lưu yêu thích, quản lý hồ sơ/địa chỉ/mật khẩu, đặt COD hoặc thanh toán VNPay/MoMo khi đã cấu hình.
 - **Quản trị viên:** quản lý tài khoản nhân viên, chi phí vận hành, lịch sử thao tác; xem báo cáo theo nhân viên/danh mục/phương thức thanh toán và xuất Excel chi tiết.
 - **Nhân viên bán hàng:** POS, quét mã vạch, áp dụng khuyến mãi, chọn khách hàng, in hóa đơn; quản lý khách hàng và trạng thái đơn trực tuyến.
 - **Nhân viên kho:** quản lý sản phẩm/ảnh/danh mục/hạn sử dụng, nhà cung cấp, phiếu nhập/xuất, kiểm kê và sổ biến động; cập nhật trạng thái/mã vận đơn, xử lý yêu cầu trả hàng.
-- **Trợ lý phân tích và dự báo bán hàng:** tổng hợp theo quy tắc doanh thu sản phẩm sau giảm giá, sản phẩm bán chạy và cảnh báo tồn kho; dự báo chuỗi thời gian dùng Holt-Winters/MA7 và so sánh MAE. Đây không phải chatbot AI hay mô hình ngôn ngữ lớn, và không gửi dữ liệu tới dịch vụ bên ngoài.
+- **Phân tích bán hàng:** tổng hợp theo quy tắc doanh thu sản phẩm sau giảm giá, sản phẩm bán chạy và cảnh báo tồn kho.
+- **Chatbot cửa hàng:** hỗ trợ tìm sản phẩm đang bán, tra cứu phí giao hàng, phương thức thanh toán, khuyến mãi và hướng dẫn đặt/theo dõi đơn. Chatbot dùng quy tắc nội bộ, không gửi dữ liệu tới dịch vụ bên ngoài.
 
 ## Dữ liệu và vận hành
 
@@ -54,8 +55,7 @@ Mã khuyến mãi mẫu: `GIAM10` (10%), `GIAM20K` (20.000 ₫), `HETHAN` (đã 
 
 1. Khởi động PostgreSQL; chạy trực tiếp thì cấu hình `server/.env` từ `server/.env.example`. Với Docker Compose, đặt các biến cần dùng trong file `.env` ở thư mục gốc cạnh `docker-compose.yml`.
 2. Trong `server`: `npm install`, `npx prisma db push`, `npm run seed`, `npm start`.
-3. Trong `forecast`: `pip install -r requirements.txt`, sau đó `uvicorn main:app --port 8000`.
-4. Trong `web`: `npm install`, `npm run dev`.
+3. Trong `web`: `npm install`, `npm run dev`.
 
 ## Cấu hình thanh toán, email và giao hàng
 

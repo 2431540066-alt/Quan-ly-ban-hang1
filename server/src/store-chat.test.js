@@ -1,0 +1,38 @@
+const test = require('node:test'), assert = require('node:assert');
+const { buildStoreReply, getSearchTerms } = require('./store-chat');
+
+test('store chat answers common delivery and payment questions', () => {
+  const delivery = buildStoreReply('Phí giao hàng bao nhiêu?', [], { shippingFee: 30000 });
+  assert.match(delivery.text, /30\.000 ₫/);
+
+  const payment = buildStoreReply('Có thanh toán MoMo không?', [], { paymentMethods: ['COD', 'MOMO'] });
+  assert.match(payment.text, /MoMo/);
+  assert.doesNotMatch(payment.text, /VNPay/);
+});
+
+test('store chat explains how to place an order', () => {
+  const reply = buildStoreReply('Cách đặt hàng?', []);
+  assert.match(reply.text, /Thêm vào giỏ/);
+});
+
+test('store chat finds matching products without exposing stock counts', () => {
+  const reply = buildStoreReply('Tìm sữa tươi', [
+    { id: 1, name: 'Sữa tươi', price: 18000, stock: 120, inStock: true },
+    { id: 2, name: 'Nước suối', price: 5000, stock: 40, inStock: true },
+  ]);
+  assert.equal(reply.products.length, 1);
+  assert.deepEqual(reply.products[0], { id: 1, name: 'Sữa tươi', price: 18000, imageUrl: undefined, inStock: true });
+  assert.match(reply.text, /sản phẩm phù hợp/);
+});
+
+test('store chat can find products by category', () => {
+  const reply = buildStoreReply('đồ uống', [
+    { id: 1, name: 'Nước cam', price: 12000, category: { name: 'Đồ uống' }, inStock: true },
+    { id: 2, name: 'Bánh quy', price: 15000, category: { name: 'Bánh kẹo' }, inStock: true },
+  ]);
+  assert.deepEqual(reply.products.map(product => product.name), ['Nước cam']);
+});
+
+test('chat search terms ignore common Vietnamese request words', () => {
+  assert.deepEqual(getSearchTerms('Tìm giúp tôi nước cam'), ['nước', 'cam']);
+});

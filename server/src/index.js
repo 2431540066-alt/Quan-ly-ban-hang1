@@ -3,13 +3,14 @@ const express = require('express'), cors = require('cors'), jwt = require('jsonw
 const { PrismaClient } = require('@prisma/client');
 const { calcOrder, avgCost } = require('./calc');
 const { buildInsights } = require('./insights');
+const { buildStoreReply, getSearchTerms } = require('./store-chat');
 const { summarizeOrders, summarizeBreakdowns } = require('./reports');
 const { isExpired } = require('./product-expiry');
 const { canTransition } = require('./order-status');
 const { momoCreateSigningData, signMomo, signVnpay, verifyMomo, verifyVnpay, vnpayQueryString } = require('./payment');
 const path = require('node:path');
 const db = new PrismaClient(), app = express();
-const SECRET = process.env.JWT_SECRET || 'dev-secret', FORECAST = process.env.FORECAST_URL || 'http://localhost:8000';
+const SECRET = process.env.JWT_SECRET || 'dev-secret';
 app.use('/product-images', express.static(path.join(__dirname, '../public/product-images')));
 app.use(cors(), express.json({ limit: '1mb' }));
 
@@ -309,6 +310,36 @@ app.get('/api/store/payment-options', ah(async (_, res) => res.json({
   shippingFee: Number.isSafeInteger(shippingFee) && shippingFee >= 0 ? shippingFee : 0,
   vnpay: Boolean(process.env.VNPAY_TMN_CODE && process.env.VNPAY_HASH_SECRET),
   momo: Boolean(process.env.MOMO_PARTNER_CODE && process.env.MOMO_ACCESS_KEY && process.env.MOMO_SECRET_KEY),
+})));
+app.post('/api/store/chat', ah(async (req, res) => {
+  const message = String((req.body || {}).message || '').trim();
+  if (!message || message.length > 500) throw new Err('Tin nhắn phải có từ 1 đến 500 ký tự');
+  const terms = getSearchTerms(message);
+  const products = terms.length ? await db.product.findMany({
+    where: {
+      OR: terms.flatMap(term => [
+        { name: { contains: term, mode: 'insensitive' } },
+        { description: { contains: term, mode: 'insensitive' } },
+        { category: { is: { name: { contains: term, mode: 'insensitive' } } } },
+      ]),
+    },
+    include: { category: true },
+    orderBy: { name: 'asc' },
+    take: 100,
+  }) : [];
+  const now = new Date();
+  const result = buildStoreReply(message, products.map(product => ({
+    ...product,
+    inStock: product.stock > 0 && !isExpired(product.expiryDate, now),
+  })), {
+    shippingFee,
+    paymentMethods: [
+      'COD',
+      ...(process.env.VNPAY_TMN_CODE && process.env.VNPAY_HASH_SECRET ? ['VNPAY'] : []),
+      ...(process.env.MOMO_PARTNER_CODE && process.env.MOMO_ACCESS_KEY && process.env.MOMO_SECRET_KEY ? ['MOMO'] : []),
+    ],
+  });
+  res.json(result);
 })));
 app.get('/api/store/products', ah(async (req, res) => {
   const q = String(req.query.q || '').trim();
@@ -1101,36 +1132,6 @@ app.get('/api/reports/export', OWN, ah(async (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename=bao-cao.xlsx');
   res.send(Buffer.from(await wb.xlsx.writeBuffer()));
 }));
-// ---- DỰ BÁO NHẬP HÀNG (OWNER)
-// Lấy mặt hàng trong đơn PAID của 120 ngày gần nhất, gom số lượng bán thành chuỗi mỗi ngày
-// cho từng sản phẩm (ngày không bán có giá trị 0), rồi gửi chuỗi đến FastAPI forecast/main.py.
-// FastAPI dự báo nhu cầu 7/14 ngày; có thể lọc theo productId. API ghép kết quả với tồn và minStock:
-// đề xuất = max(0, ceil(nhu cầu dự báo + tồn tối thiểu - tồn hiện tại)).
-// Không có mặt hàng đã bán thì trả danh sách rỗng; lỗi dịch vụ được log và đánh dấu unavailable.
-app.get('/api/forecast', OWN, ah(async (req, res) => {
-  const days = [7, 14].includes(+req.query.days) ? +req.query.days : 7;
-  const items = await db.orderItem.findMany({ where: { order: { status: 'PAID', createdAt: { gte: new Date(Date.now() - 120 * 864e5) } } }, include: { order: true } });
-  if (!items.length) return res.json({ available: true, days, items: [] });
-  const toDay = d => new Date(day(d) + 'T00:00:00Z');
-  const start = toDay(items.reduce((m, i) => (i.order.createdAt < m ? i.order.createdAt : m), new Date()));
-  const n = Math.round((toDay(new Date()) - start) / 864e5) + 1, series = {};
-  for (const i of items) {
-    const k = Math.round((toDay(i.order.createdAt) - start) / 864e5);
-    (series[i.productId] ||= Array(n).fill(0))[k] += i.qty;
-  }
-  const ids = req.query.productId ? [+req.query.productId] : Object.keys(series).map(Number);
-  const prods = (await db.product.findMany({ where: { id: { in: ids } } })).filter(p => series[p.id]);
-  try {
-    const out = await Promise.all(prods.map(async p => {
-      const r = await fetch(FORECAST + '/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ series: series[p.id], days }), signal: AbortSignal.timeout(20000) });
-      if (!r.ok) throw new Error('forecast ' + r.status);
-      const f = await r.json();
-      return { productId: p.id, name: p.name, stock: p.stock, minStock: p.minStock, ...f, suggest: Math.max(0, Math.ceil(f.demand + p.minStock - p.stock)) };
-    }));
-    res.json({ available: true, days, items: out.sort((a, b) => b.suggest - a.suggest) });
-  } catch (e) { console.error('Dịch vụ dự báo lỗi:', e.message); res.json({ available: false, items: [] }); } // báo cáo vẫn dùng được
-}));
-
 app.use((e, req, res, next) => {
   if (e.code === 'P2002') return res.status(400).json({ error: 'Dữ liệu bị trùng (tên đăng nhập, email, mã vạch hoặc mã khuyến mãi)' });
   if (e.code === 'P2003') return res.status(400).json({ error: 'Không thể xóa hoặc thay đổi dữ liệu đang được sử dụng' });

@@ -13,7 +13,7 @@ Tài liệu báo cáo nên theo thứ tự sau để bám sát phạm vi dự á
    - Use Case tổng quát
    - Use Case chi tiết
 7. Phân tích và thiết kế
-   - Kiến trúc React + Express + PostgreSQL + Forecast
+   - Kiến trúc React + Express + PostgreSQL, chatbot cửa hàng
    - Sơ đồ ERD
    - Thiết kế dữ liệu theo `server/prisma/schema.prisma`
    - Thiết kế API
@@ -24,7 +24,7 @@ Tài liệu báo cáo nên theo thứ tự sau để bám sát phạm vi dự á
    - Cửa hàng, POS và khuyến mãi
    - Nhập/xuất/kiểm kê kho
    - Trả hàng
-   - Báo cáo và dự báo
+   - Báo cáo và phân tích
 9. Kiểm thử
    - Môi trường kiểm thử
    - Test case chức năng
@@ -47,5 +47,5 @@ Tài liệu báo cáo nên theo thứ tự sau để bám sát phạm vi dự á
 - Không mô tả hệ thống là tích hợp thật với VNPay/MoMo khi chỉ đang dùng sandbox hoặc chưa cấu hình merchant.
 - Không mô tả hoàn tiền là tự động; hệ thống hiện ghi nhận xác nhận hoàn tiền thủ công.
 - Không mô tả đã triển khai phân tách chi nhánh nếu mã nguồn vẫn quản lý một cửa hàng.
-- Không mô tả dịch vụ forecast là chatbot AI hoặc mô hình ngôn ngữ lớn.
+- Chatbot cửa hàng hiện dùng quy tắc nội bộ để tra cứu sản phẩm và trả lời thông tin giao dịch; không mô tả đây là mô hình ngôn ngữ lớn.
 - Không mô tả mã seed có dữ liệu bán hàng thực tế; seed tạo dữ liệu bán hàng mô phỏng trong 120 ngày.
