@@ -36,3 +36,9 @@ test('store chat can find products by category', () => {
 test('chat search terms ignore common Vietnamese request words', () => {
   assert.deepEqual(getSearchTerms('Tìm giúp tôi nước cam'), ['nước', 'cam']);
 });
+
+test('store chat handles polite thanks', () => {
+  const reply = buildStoreReply('Cảm ơn nhé', []);
+  assert.match(reply.text, /Không có gì/);
+  assert.deepEqual(reply.products, []);
+});

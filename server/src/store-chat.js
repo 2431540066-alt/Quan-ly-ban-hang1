@@ -9,6 +9,7 @@ function normalizeText(value) {
 const stopWords = new Set([
   'cach', 'cho', 'co', 'cua', 'dat', 'gi', 'gio', 'giup', 'hay', 'la', 'mua', 'nao',
   'oi', 'san', 'shop', 'toi', 'tim', 'voi', 'xin', 'ban', 'bao', 'nhieu',
+  'em', 'anh', 'chi', 'day', 'duoc', 'khong', 'cac',
 ]);
 
 function getSearchTerms(message) {
@@ -23,6 +24,9 @@ function buildStoreReply(message, products, { shippingFee = 0, paymentMethods = 
   const normalized = normalizeText(message);
   if (/^(xin chao|chao|hello|hi|hey)\b/.test(normalized)) {
     return { text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.', products: [] };
+  }
+  if (/^(cam on|thanks?|thank you|cam u)/.test(normalized)) {
+    return { text: 'Không có gì ạ! Bạn cần mình hỗ trợ tìm sản phẩm hoặc kiểm tra thông tin đặt hàng thêm không?', products: [] };
   }
   if (/(phi ship|phi giao|giao hang|van chuyen|ship hang)/.test(normalized)) {
     return { text: `Phí giao hàng hiện tại là ${Number(shippingFee).toLocaleString('vi-VN')} ₫. Phí sẽ được hiển thị trong giỏ hàng trước khi bạn đặt đơn.`, products: [] };

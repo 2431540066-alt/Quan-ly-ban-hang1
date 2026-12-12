@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 // ---------- tiện ích ----------
@@ -196,9 +196,25 @@ function StoreChat({ onAdd }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
   const [messages, setMessages] = useState([
     { role: 'assistant', text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.' },
   ]);
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    }
+  }, [open, messages, busy]);
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
   const send = async (value = draft) => {
     const message = value.trim();
     if (!message || busy) return;
@@ -215,10 +231,13 @@ function StoreChat({ onAdd }) {
   return <>
     {open && <section className="fixed bottom-20 right-4 z-30 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl" aria-label="Chatbot cửa hàng">
       <header className="flex items-center justify-between bg-[#11263a] px-4 py-3 text-white">
-        <div><h2 className="font-semibold">Trợ lý cửa hàng</h2><p className="text-xs text-stone-300">Tư vấn sản phẩm và đặt hàng</p></div>
-        <button className="rounded px-2 py-1 text-xl hover:bg-white/10" aria-label="Đóng chatbot" onClick={() => setOpen(false)}>×</button>
+        <div><h2 className="font-semibold">Trợ lý cửa hàng</h2><p className="flex items-center gap-1 text-xs text-stone-300"><span className="h-2 w-2 rounded-full bg-emerald-400" />Đang sẵn sàng hỗ trợ</p></div>
+        <div className="flex items-center gap-1">
+          {messages.length > 1 && <button className="rounded px-2 py-1 text-xs hover:bg-white/10" onClick={() => setMessages([{ role: 'assistant', text: 'Cuộc trò chuyện đã được làm mới. Bạn cần tìm sản phẩm hay hỏi về đơn hàng?' }])}>Làm mới</button>}
+          <button className="rounded px-2 py-1 text-xl hover:bg-white/10" aria-label="Đóng chatbot" onClick={() => setOpen(false)}>×</button>
+        </div>
       </header>
-      <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50 p-3" aria-live="polite">
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-stone-50 p-3" aria-live="polite">
         {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8' : 'mr-5'}>
           <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${message.role === 'user' ? 'bg-teal-700 text-white' : 'border border-stone-200 bg-white text-stone-800'}`}>{message.text}</p>
           {message.products?.map(product => <article key={product.id} className="mt-2 flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2">
@@ -227,12 +246,12 @@ function StoreChat({ onAdd }) {
             <button className="rounded-lg bg-teal-700 px-2 py-1 text-xs text-white disabled:opacity-50" disabled={!product.inStock} onClick={() => onAdd(product)}>Thêm</button>
           </article>)}
         </div>)}
-        {busy && <p className="text-sm text-stone-500">Đang trả lời...</p>}
-        {messages.length === 1 && <div className="flex flex-wrap gap-2">{['Tìm sữa', 'Phí giao hàng', 'Cách đặt hàng'].map(prompt => <button key={prompt} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs hover:bg-stone-100" onClick={() => send(prompt)}>{prompt}</button>)}</div>}
+        {busy && <div className="mr-32 flex items-center gap-1 rounded-2xl border border-stone-200 bg-white px-3 py-2" aria-label="Trợ lý đang soạn câu trả lời"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600 [animation-delay:150ms]" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600 [animation-delay:300ms]" /></div>}
+        {messages.length === 1 && <div className="flex flex-wrap gap-2">{['Tìm sữa', 'Phí giao hàng', 'Cách thanh toán', 'Cách đặt hàng', 'Khuyến mãi'].map(prompt => <button key={prompt} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs hover:border-teal-700 hover:text-teal-800" onClick={() => send(prompt)}>{prompt}</button>)}</div>}
       </div>
       <form className="flex gap-2 border-t border-stone-200 p-3" onSubmit={event => { event.preventDefault(); send(); }}>
-        <input className={C.inp} maxLength="500" aria-label="Tin nhắn cho trợ lý cửa hàng" placeholder="Nhập câu hỏi..." value={draft} onChange={event => setDraft(event.target.value)} />
-        <button className={C.btn} disabled={busy || !draft.trim()}>Gửi</button>
+        <input ref={inputRef} className={C.inp} maxLength="500" aria-label="Tin nhắn cho trợ lý cửa hàng" placeholder="Ví dụ: Tìm nước cam..." value={draft} onChange={event => setDraft(event.target.value)} />
+        <button className={C.btn} disabled={busy || !draft.trim()}>{busy ? '...' : 'Gửi'}</button>
       </form>
     </section>}
     <button className="fixed bottom-4 right-4 z-30 rounded-full bg-teal-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-teal-800" aria-expanded={open} onClick={() => setOpen(value => !value)}>
