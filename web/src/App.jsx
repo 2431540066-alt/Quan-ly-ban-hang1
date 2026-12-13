@@ -196,11 +196,20 @@ function StoreChat({ onAdd }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unread, setUnread] = useState(false);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
-  const [messages, setMessages] = useState([
-    { role: 'assistant', text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.' },
-  ]);
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('store-chat') || '[]');
+      return Array.isArray(saved) && saved.length ? saved : [{ role: 'assistant', text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.' }];
+    } catch {
+      return [{ role: 'assistant', text: 'Xin chào! Mình có thể giúp bạn tìm sản phẩm, hỏi phí giao hàng, thanh toán hoặc cách đặt hàng.' }];
+    }
+  });
+  useEffect(() => {
+    sessionStorage.setItem('store-chat', JSON.stringify(messages));
+  }, [messages]);
   useEffect(() => {
     if (open) {
       inputRef.current?.focus();
@@ -224,16 +233,24 @@ function StoreChat({ onAdd }) {
     try {
       const reply = await api('/store/chat', { method: 'POST', body: { message } });
       setMessages(current => [...current, { role: 'assistant', ...reply }]);
+      if (!open) setUnread(true);
     } catch (error) {
       setMessages(current => [...current, { role: 'assistant', text: error.message }]);
     } finally { setBusy(false); }
   };
+  const resetChat = () => {
+    const initial = [{ role: 'assistant', text: 'Cuộc trò chuyện đã được làm mới. Bạn cần tìm sản phẩm hay hỏi về đơn hàng?' }];
+    setMessages(initial);
+    sessionStorage.setItem('store-chat', JSON.stringify(initial));
+  };
+  const latestSuggestions = [...messages].reverse().find(message => message.role === 'assistant' && message.suggestions)?.suggestions
+    || ['Tìm sữa', 'Phí giao hàng', 'Cách thanh toán', 'Cách đặt hàng', 'Khuyến mãi'];
   return <>
     {open && <section className="fixed bottom-20 right-4 z-30 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl" aria-label="Chatbot cửa hàng">
       <header className="flex items-center justify-between bg-[#11263a] px-4 py-3 text-white">
         <div><h2 className="font-semibold">Trợ lý cửa hàng</h2><p className="flex items-center gap-1 text-xs text-stone-300"><span className="h-2 w-2 rounded-full bg-emerald-400" />Đang sẵn sàng hỗ trợ</p></div>
         <div className="flex items-center gap-1">
-          {messages.length > 1 && <button className="rounded px-2 py-1 text-xs hover:bg-white/10" onClick={() => setMessages([{ role: 'assistant', text: 'Cuộc trò chuyện đã được làm mới. Bạn cần tìm sản phẩm hay hỏi về đơn hàng?' }])}>Làm mới</button>}
+          {messages.length > 1 && <button className="rounded px-2 py-1 text-xs hover:bg-white/10" onClick={resetChat}>Làm mới</button>}
           <button className="rounded px-2 py-1 text-xl hover:bg-white/10" aria-label="Đóng chatbot" onClick={() => setOpen(false)}>×</button>
         </div>
       </header>
@@ -241,21 +258,22 @@ function StoreChat({ onAdd }) {
         {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8' : 'mr-5'}>
           <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${message.role === 'user' ? 'bg-teal-700 text-white' : 'border border-stone-200 bg-white text-stone-800'}`}>{message.text}</p>
           {message.products?.map(product => <article key={product.id} className="mt-2 flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2">
-            {product.imageUrl && <img src={product.imageUrl} alt="" className="h-12 w-12 rounded object-cover" />}
+            {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy" className="h-12 w-12 rounded object-cover" />}
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-sm text-teal-800">{money(product.price)} · {product.inStock ? 'Còn hàng' : 'Tạm hết hàng'}</p></div>
             <button className="rounded-lg bg-teal-700 px-2 py-1 text-xs text-white disabled:opacity-50" disabled={!product.inStock} onClick={() => onAdd(product)}>Thêm</button>
           </article>)}
         </div>)}
         {busy && <div className="mr-32 flex items-center gap-1 rounded-2xl border border-stone-200 bg-white px-3 py-2" aria-label="Trợ lý đang soạn câu trả lời"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600 [animation-delay:150ms]" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-600 [animation-delay:300ms]" /></div>}
-        {messages.length === 1 && <div className="flex flex-wrap gap-2">{['Tìm sữa', 'Phí giao hàng', 'Cách thanh toán', 'Cách đặt hàng', 'Khuyến mãi'].map(prompt => <button key={prompt} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs hover:border-teal-700 hover:text-teal-800" onClick={() => send(prompt)}>{prompt}</button>)}</div>}
+        {!busy && <div className="flex flex-wrap gap-2">{latestSuggestions.slice(0, 5).map(prompt => <button key={prompt} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs hover:border-teal-700 hover:text-teal-800" onClick={() => send(prompt)}>{prompt}</button>)}</div>}
       </div>
       <form className="flex gap-2 border-t border-stone-200 p-3" onSubmit={event => { event.preventDefault(); send(); }}>
         <input ref={inputRef} className={C.inp} maxLength="500" aria-label="Tin nhắn cho trợ lý cửa hàng" placeholder="Ví dụ: Tìm nước cam..." value={draft} onChange={event => setDraft(event.target.value)} />
         <button className={C.btn} disabled={busy || !draft.trim()}>{busy ? '...' : 'Gửi'}</button>
       </form>
     </section>}
-    <button className="fixed bottom-4 right-4 z-30 rounded-full bg-teal-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-teal-800" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+    <button className="fixed bottom-4 right-4 z-30 rounded-full bg-teal-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-teal-800" aria-expanded={open} onClick={() => { setOpen(value => !value); setUnread(false); }}>
       {open ? 'Đóng chat' : 'Chat với cửa hàng'}
+      {!open && unread && <span className="ml-2 inline-grid h-5 w-5 place-items-center rounded-full bg-red-500 text-xs" aria-label="Có tin nhắn mới">1</span>}
     </button>
   </>;
 }

@@ -315,14 +315,15 @@ app.post('/api/store/chat', ah(async (req, res) => {
   const message = String((req.body || {}).message || '').trim();
   if (!message || message.length > 500) throw new Err('Tin nhắn phải có từ 1 đến 500 ký tự');
   const terms = getSearchTerms(message);
-  const products = terms.length ? await db.product.findMany({
-    where: {
+  const needsCatalog = !terms.length || /(goi y|noi bat|ban chay|san pham hot|gia re|duoi\s*\d|do uong|nuoc|tra|sua|bia|thuc uong|khuyen mai)/i.test(message);
+  const products = terms.length || needsCatalog ? await db.product.findMany({
+    where: terms.length ? {
       OR: terms.flatMap(term => [
         { name: { contains: term, mode: 'insensitive' } },
         { description: { contains: term, mode: 'insensitive' } },
         { category: { is: { name: { contains: term, mode: 'insensitive' } } } },
       ]),
-    },
+    } : {},
     include: { category: true },
     orderBy: { name: 'asc' },
     take: 100,

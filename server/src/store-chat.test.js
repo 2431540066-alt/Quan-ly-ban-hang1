@@ -42,3 +42,23 @@ test('store chat handles polite thanks', () => {
   assert.match(reply.text, /Không có gì/);
   assert.deepEqual(reply.products, []);
 });
+
+test('store chat recommends in-stock products and returns follow-up suggestions', () => {
+  const reply = buildStoreReply('Gợi ý sản phẩm', [
+    { id: 1, name: 'Nước suối', price: 6000, inStock: true },
+    { id: 2, name: 'Dầu ăn', price: 32000, inStock: false },
+  ]);
+  assert.equal(reply.products.length, 1);
+  assert.equal(reply.products[0].name, 'Nước suối');
+  assert.ok(reply.suggestions.includes('Tìm đồ uống'));
+});
+
+test('store chat filters affordable in-stock products', () => {
+  const reply = buildStoreReply('Sản phẩm dưới 15000', [
+    { id: 1, name: 'Nước suối', price: 6000, inStock: true },
+    { id: 2, name: 'Dầu ăn', price: 32000, inStock: true },
+  ]);
+  assert.equal(reply.products.length, 1);
+  assert.equal(reply.products[0].name, 'Nước suối');
+  assert.match(reply.text, /15\.000/);
+});
