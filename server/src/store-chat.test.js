@@ -1,4 +1,5 @@
-const test = require('node:test'), assert = require('node:assert');
+const test = require('node:test');
+const assert = require('node:assert');
 const { buildStoreReply, getSearchTerms } = require('./store-chat');
 
 test('store chat answers common delivery and payment questions', () => {
@@ -31,10 +32,16 @@ test('store chat can find products by category', () => {
     { id: 2, name: 'Bánh quy', price: 15000, category: { name: 'Bánh kẹo' }, inStock: true },
   ]);
   assert.deepEqual(reply.products.map(product => product.name), ['Nước cam']);
+
+  const stringCategoryReply = buildStoreReply('đồ uống', [
+    { id: 3, name: 'Trà xanh', price: 10000, category: 'Đồ uống', inStock: true },
+  ]);
+  assert.deepEqual(stringCategoryReply.products.map(product => product.name), ['Trà xanh']);
 });
 
 test('chat search terms ignore common Vietnamese request words', () => {
   assert.deepEqual(getSearchTerms('Tìm giúp tôi nước cam'), ['nước', 'cam']);
+  assert.deepEqual(getSearchTerms('Cần xem hàng sữa tươi'), ['sữa', 'tươi']);
 });
 
 test('store chat handles polite thanks', () => {
@@ -61,4 +68,25 @@ test('store chat filters affordable in-stock products', () => {
   assert.equal(reply.products.length, 1);
   assert.equal(reply.products[0].name, 'Nước suối');
   assert.match(reply.text, /15\.000/);
+
+  const shorthandReply = buildStoreReply('dưới 20k', [
+    { id: 1, name: 'Nước suối', price: 6000, inStock: true },
+    { id: 2, name: 'Dầu ăn', price: 32000, inStock: true },
+  ]);
+  assert.deepEqual(shorthandReply.products.map(p => p.id), [1]);
+  assert.match(shorthandReply.text, /20\.000/);
+
+  const emptyBudgetReply = buildStoreReply('dưới 2k', [
+    { id: 1, name: 'Nước suối', price: 6000, inStock: true },
+  ]);
+  assert.deepEqual(emptyBudgetReply.products, []);
+  assert.match(emptyBudgetReply.text, /Hiện chưa có sản phẩm còn hàng/);
+});
+
+test('store chat prioritizes in-stock matches over out-of-stock matches', () => {
+  const reply = buildStoreReply('Tìm sữa', [
+    { id: 1, name: 'Sữa đặc', price: 22000, inStock: false },
+    { id: 2, name: 'Sữa tươi', price: 18000, inStock: true },
+  ]);
+  assert.deepEqual(reply.products.map(p => p.id), [2, 1]);
 });
