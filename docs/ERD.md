@@ -42,7 +42,7 @@ erDiagram
         int id PK
         string name
         string phone
-        int userId UK_FK
+        int userId FK "UK"
     }
     Category {
         int id PK
@@ -131,7 +131,7 @@ erDiagram
     }
     ReturnRequest {
         int id PK
-        int orderId UK_FK
+        int orderId FK "UK"
         int userId FK
         string reason
         string status
@@ -160,7 +160,7 @@ erDiagram
     }
     LowStockAlert {
         int id PK
-        int productId UK_FK
+        int productId FK "UK"
         datetime lastAlertedAt
         datetime resolvedAt
     }
